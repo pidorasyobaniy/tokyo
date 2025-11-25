@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+
+set -e
+
+echo "=== Tokyo Night SDDM Setup Script ==="
+
+# Проверка root
+if [[ $EUID -ne 0 ]]; then
+    echo "[!] Запусти скрипт так: sudo ./tokyo-sddm.sh"
+    exit 1
+fi
+
+echo "[1/5] Установка SDDM..."
+pacman -S --needed sddm --noconfirm
+
+echo "[2/5] Проверка наличия yay..."
+if ! command -v yay &> /dev/null; then
+    echo "[!] yay не найден. Устанавливаю yay..."
+    pacman -S --needed git base-devel --noconfirm
+    sudo -u $SUDO_USER git clone https://aur.archlinux.org/yay.git /tmp/yay
+    cd /tmp/yay
+    sudo -u $SUDO_USER makepkg -si --noconfirm
+fi
+
+echo "[3/5] Установка темы Tokyo Night..."
+sudo -u $SUDO_USER yay -S sddm-tokyo-night-theme-git --noconfirm
+
+echo "[4/5] Создание /etc/sddm.conf если нужно..."
+if [[ ! -f /etc/sddm.conf ]]; then
+    echo "[i] Файл отсутствует — создаю..."
+    sddm --example-config > /etc/sddm.conf
+fi
+
+echo "[5/5] Включение темы Tokyo Night..."
+sed -i '/^\[Theme\]/,/^\[/{s/^Current=.*/Current=tokyo-night/}' /etc/sddm.conf
+
+# Если секция Theme отсутствует — добавим
+if ! grep -q "\[Theme\]" /etc/sddm.conf; then
+    echo -e "\n[Theme]\nCurrent=tokyo-night" >> /etc/sddm.conf
+fi
+
+echo "=== Включаю SDDM ==="
+systemctl enable sddm --now
+
+echo "=== ГОТОВО! ==="
+echo "Tokyo Night активирована."
+echo "Перезагрузи систему для применения темы."
